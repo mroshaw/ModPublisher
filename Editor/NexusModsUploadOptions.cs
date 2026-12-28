@@ -19,8 +19,9 @@ namespace DaftAppleGames.Editor.ModPublisher
         [SerializeField] private string shortDescription;
         [Tooltip("Text file containing the BBCode source of the Nexus mod page's Description. Leave empty to use Assets/Mods/<mod folder>/media/NexusDescription.txt. If neither exists, the page's current description is kept.")]
         [SerializeField] private TextAsset descriptionFile;
+        [FormerlySerializedAs("description")]
         [TextArea(3, 8)]
-        [SerializeField] private string description;
+        [SerializeField] private string fileDescription;
         [SerializeField] private string fileCategory = "main";
         [SerializeField] private bool archiveExistingVersion = true;
         [SerializeField] private bool updateModVersion = true;
@@ -38,7 +39,7 @@ namespace DaftAppleGames.Editor.ModPublisher
         public string DisplayName => displayName;
         public string ShortDescription => shortDescription;
         public TextAsset DescriptionFile => descriptionFile;
-        public string Description => description;
+        public string Description => fileDescription;
         public string FileCategory => fileCategory;
         public bool ArchiveExistingVersion => archiveExistingVersion;
         public bool UpdateModVersion => updateModVersion;

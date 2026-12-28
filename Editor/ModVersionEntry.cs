@@ -14,7 +14,7 @@ namespace DaftAppleGames.Editor.ModPublisher
         [SerializeField] private ModVersion version = new ModVersion(1, 0, 0);
         [SerializeField, HideInInspector] private ModVersion currentPublishedVersion = new ModVersion();
         [Tooltip("Sent to every selected publishing site. Cleared once the mod has been published successfully to all of them.")]
-        [SerializeField, TextArea(3, 10)] private string changeLogForNextPublish = string.Empty;
+        [SerializeField, HideInInspector, TextArea(3, 10)] private string changeLogForNextPublish = string.Empty;
         [Tooltip("Select every hosting site that receives this mod when Publish is clicked.")]
         [SerializeField] private ModHostingSite publishingSites = ModHostingSite.Nexus;
         [SerializeField] private NexusModsUploadOptions nexusMods = new NexusModsUploadOptions();

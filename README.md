@@ -38,7 +38,7 @@ Publishing to Nexus also updates the mod page's text, before the ZIP is uploaded
 
 To update only this text, click **Update Nexus meta** next to the mod's **Publish** button. No file is uploaded, the archive does not need to be built, and the mod's version is unchanged. The button is available when **Nexus** is checked in the mod's Publishing Sites.
 
-Each publish or meta update replaces the page's text, including any edits made on the Nexus site. If the page update fails, nothing is uploaded. These fields need the **Game Domain** and **Game Scoped Mod Id**, and your Nexus account must be on the mod's team. The existing **Description** field is separate: it describes the uploaded file. Nexus currently marks the mod page update endpoint as experimental.
+Each publish or meta update replaces the page's text, including any edits made on the Nexus site. If the page update fails, nothing is uploaded. These fields need the **Game Domain** and **Game Scoped Mod Id**, and your Nexus account must be on the mod's team. The **File Description** field is separate: it describes the uploaded file. Nexus currently marks the mod page update endpoint as experimental.
 
 Use **Add Mod** below the mod list to create a clean entry for a first `1.0.0` release. Increasing the list size manually is also supported; new entries are reset to the same defaults instead of inheriting the previous mod's values.
 
@@ -62,7 +62,7 @@ For a display name of `Auto Locker Labels SV`, a manifest identity of `AutoLocke
 ## Publishing
 
 1. Build/deploy the mod so ThunderKit creates `ThunderKit/NexusMods/<manifest-name>.zip`.
-2. Enter the **Change Log For Next Publish** on the mod entry.
+2. Expand the mod's publishing row and enter its **Change Log For Next Publish**.
 3. Click the mod's **Publish** button and confirm the listed targets.
 
 Each publishing row can be collapsed or expanded by clicking its mod name. Collapsed rows keep the mod name, version, and current published version visible, while hiding the version and publishing controls. Rows start collapsed, and their collapsed state follows the mod when the list is sorted.

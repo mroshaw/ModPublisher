@@ -192,7 +192,7 @@ namespace DaftAppleGames.Editor.ModPublisher
             nexusMods.FindPropertyRelative("displayName").stringValue = string.Empty;
             nexusMods.FindPropertyRelative("shortDescription").stringValue = string.Empty;
             nexusMods.FindPropertyRelative("descriptionFile").objectReferenceValue = null;
-            nexusMods.FindPropertyRelative("description").stringValue = string.Empty;
+            nexusMods.FindPropertyRelative("fileDescription").stringValue = string.Empty;
             nexusMods.FindPropertyRelative("fileCategory").stringValue = "main";
             nexusMods.FindPropertyRelative("archiveExistingVersion").boolValue = true;
             nexusMods.FindPropertyRelative("updateModVersion").boolValue = true;
@@ -284,6 +284,7 @@ namespace DaftAppleGames.Editor.ModPublisher
 
             EditorGUILayout.EndHorizontal();
 
+            EditorGUILayout.PropertyField(entryProperty.FindPropertyRelative("changeLogForNextPublish"), true);
             DrawPublishButtons(index, displayName, version);
             EditorGUILayout.EndVertical();
             EditorGUILayout.Space();

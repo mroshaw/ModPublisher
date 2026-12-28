@@ -7,7 +7,8 @@
 - Added a Nexus Mods "Description File" property containing the mod page's BBCode description, defaulting to `Assets/Mods/<mod folder>/media/NexusDescription.txt`.
 - Added a Nexus Mods "Short Description" property for the mod page's plain-text summary.
 - Added an "Update Nexus meta" button to each mod that updates the Nexus page's short description and description without publishing files.
-- Moved the change log for the next publish from the editor window to each mod entry. It is cleared once the mod is published successfully to all of its selected sites.
+- Renamed the Nexus Mods "Description" property to "File Description". Existing values are kept.
+- Moved the change log for the next publish from a shared box to each mod's publishing row. It is cleared once the mod is published successfully to all of its selected sites.
 - Reference Newtonsoft.Json directly instead of the Plastic SCM copy in publishing clients and tests.
 - Replace an existing GitHub release's details and all assets for the requested tag with the current publishing values and ZIP, preserving the tag.
 - Moved the GitHub owner and repository into the project's ModVersionSettings asset to prevent publishing to another project's repository and allow version control. Configure the destination once per project after upgrading.
