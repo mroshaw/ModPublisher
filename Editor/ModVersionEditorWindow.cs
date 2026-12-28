@@ -36,7 +36,6 @@ namespace DaftAppleGames.Editor.ModPublisher
         private Vector2 scrollPosition;
         private string nexusApiKey;
         private string gitHubToken;
-        [SerializeField] private string publishChangelog = string.Empty;
         private int uploadingModIndex = -1;
         private float uploadProgress;
         private string uploadStatus;
@@ -44,6 +43,7 @@ namespace DaftAppleGames.Editor.ModPublisher
         private bool settingsSavePending;
         private bool connectionSavePending;
         private bool showPublishingConnections;
+        private bool clearTextFocus;
         private double persistenceDueTime;
         private readonly HashSet<ModVersionEntry> expandedPublishRows = new HashSet<ModVersionEntry>();
         private readonly IModPublishingTarget[] publishingTargets =
@@ -89,6 +89,13 @@ namespace DaftAppleGames.Editor.ModPublisher
             EditorGUIUtility.labelWidth = EditorLabelWidth;
             settingsObject.Update();
 
+            // A focused text area keeps showing its old text after the change log is cleared
+            if (clearTextFocus)
+            {
+                GUI.FocusControl(null);
+                clearTextFocus = false;
+            }
+
             EditorGUILayout.HelpBox(
                 "Bumping updates the master version, plugin VersionString, and Manifest version. Publishing sends the generated ThunderKit/NexusMods ZIP to every site checked on the mod.",
                 MessageType.Info);
@@ -98,8 +105,6 @@ namespace DaftAppleGames.Editor.ModPublisher
             scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition);
             DrawModsList();
             ApplySettingsChanges();
-            EditorGUILayout.Space();
-            DrawPublishChangelog();
             EditorGUILayout.Space();
 
             for (int index = 0; index < modsProperty.arraySize; index++)
@@ -177,6 +182,7 @@ namespace DaftAppleGames.Editor.ModPublisher
             entryProperty.FindPropertyRelative("manifest").objectReferenceValue = null;
             SetVersion(entryProperty.FindPropertyRelative("version"), 1, 0, 0);
             SetVersion(entryProperty.FindPropertyRelative("currentPublishedVersion"), 0, 0, 0);
+            entryProperty.FindPropertyRelative("changeLogForNextPublish").stringValue = string.Empty;
             entryProperty.FindPropertyRelative("publishingSites").intValue = (int)ModHostingSite.Nexus;
 
             SerializedProperty nexusMods = entryProperty.FindPropertyRelative("nexusMods");
@@ -279,19 +285,6 @@ namespace DaftAppleGames.Editor.ModPublisher
             DrawPublishButtons(index, displayName, version);
             EditorGUILayout.EndVertical();
             EditorGUILayout.Space();
-        }
-
-        private void DrawPublishChangelog()
-        {
-            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            EditorGUILayout.LabelField("Change Log for Next Publish", EditorStyles.boldLabel);
-            publishChangelog = EditorGUILayout.TextArea(
-                publishChangelog,
-                GUILayout.MinHeight(EditorGUIUtility.singleLineHeight * 3.0f));
-            EditorGUILayout.HelpBox(
-                "This change log is sent to each selected site and retained after publishing.",
-                MessageType.None);
-            EditorGUILayout.EndVertical();
         }
 
         private void DrawConnections()
@@ -429,7 +422,7 @@ namespace DaftAppleGames.Editor.ModPublisher
             ModPublishingContext context = new ModPublishingContext(
                 entry,
                 archivePath,
-                publishChangelog,
+                entry.ChangeLogForNextPublish,
                 nexusApiKey,
                 ModVersionSettings.Instance.GitHubOwner,
                 ModVersionSettings.Instance.GitHubRepository,
@@ -510,6 +503,14 @@ namespace DaftAppleGames.Editor.ModPublisher
                 if (failures.Count == 0)
                 {
                     entry.CurrentPublishedVersion.Set(entry.Version);
+
+                    // Keep any text entered while the upload was running, as it has not been published
+                    if (entry.ChangeLogForNextPublish == context.Changelog)
+                    {
+                        entry.ClearChangeLogForNextPublish();
+                        clearTextFocus = true;
+                    }
+
                     ModVersionSettings.Instance.SaveSettings();
                     settingsObject.Update();
                 }

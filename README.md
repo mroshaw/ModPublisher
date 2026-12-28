@@ -53,11 +53,11 @@ For a display name of `Auto Locker Labels SV`, a manifest identity of `AutoLocke
 ## Publishing
 
 1. Build/deploy the mod so ThunderKit creates `ThunderKit/NexusMods/<manifest-name>.zip`.
-2. Enter the change log for the next publish.
+2. Enter the **Change Log For Next Publish** on the mod entry.
 3. Click the mod's **Publish** button and confirm the listed targets.
 
 Each publishing row can be collapsed or expanded by clicking its mod name. Collapsed rows keep the mod name, version, and current published version visible, while hiding the version and publishing controls. Rows start collapsed, and their collapsed state follows the mod when the list is sorted.
 
-The same staged ZIP and change log are sent to every checked site. Targets run independently, so a failure on one does not prevent the remaining selected targets from being attempted. The change log is retained after publishing until you edit or clear it manually.
+The same staged ZIP and change log are sent to every checked site. Targets run independently, so a failure on one does not prevent the remaining selected targets from being attempted. Each mod has its own change log, saved in `Assets/ModVersionSettings.asset`. It is cleared once the mod has been published successfully to every checked site. If any site fails or the upload is cancelled, it is kept so you can publish again.
 
 GitHub publishing checks for a release with the requested tag. If found, it overwrites the title, change log, and draft/prerelease settings, deletes all previous release assets, and uploads the current ZIP as the release's only asset. The existing tag is kept. Generated release notes are refreshed when enabled. Otherwise, it creates a release, using the existing tag if one is already present. The selected token must have access to the configured repository. Previous assets are deleted before uploading the new ZIP; if the upload fails, publish again to upload it.
