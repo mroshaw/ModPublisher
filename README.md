@@ -38,7 +38,7 @@ Publishing to Nexus also updates the mod page's text, before the ZIP is uploaded
 
 To update only this text, click **Update Nexus meta** next to the mod's **Publish** button. No file is uploaded, the archive does not need to be built, and the mod's version is unchanged. The button is available when **Nexus** is checked in the mod's Publishing Sites.
 
-To copy the text the other way, click **Get Nexus meta**. It sets the mod's Short Description and creates or updates its description file with the BBCode source from the Nexus page, asking first if that would replace different text. Text that is blank on Nexus is ignored.
+To copy the text the other way, click **Get Nexus meta**. It sets the mod's Short Description and creates or updates its description file with the BBCode source from the Nexus page, asking first if that would replace different text. If **Description File** is empty, it is then set to that file. Text that is blank on Nexus is ignored.
 
 Each publish or meta update replaces the page's text, including any edits made on the Nexus site. If the page update fails, nothing is uploaded. These fields need the **Game Domain** and **Game Scoped Mod Id**, and your Nexus account must be on the mod's team. The **File Description** field is separate: it describes the uploaded file. Nexus currently marks the mod page update endpoint as experimental.
 

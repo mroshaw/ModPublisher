@@ -35,12 +35,12 @@ namespace DaftAppleGames.Editor.ModPublisher.Tests
         }
 
         [Test]
-        public async Task PageTextIsUpdatedBeforeUploadingToAnExistingFile()
+        public async Task PageTextIsUpdatedWithSingleLineBreaksBeforeUploading()
         {
             JObject body = await PublishAndCapturePageUpdate("Short text", "[b]Bold[/b]\r\n[list][*]One[/list]");
 
             Assert.AreEqual("Short text", (string)body["summary"]);
-            Assert.AreEqual("[b]Bold[/b]\r\n[list][*]One[/list]", (string)body["description"]);
+            Assert.AreEqual("[b]Bold[/b]\n[list][*]One[/list]", (string)body["description"]);
         }
 
         [Test]
@@ -131,6 +131,21 @@ namespace DaftAppleGames.Editor.ModPublisher.Tests
                 NexusModPageText text = await client.GetModPageTextAsync("subnautica", 123, CancellationToken.None);
                 Assert.AreEqual("Cats & dogs", text.ShortDescription);
                 Assert.AreEqual("[b]One[/b]\n\nC:\\Mods <folder>\nEnd", text.Description);
+            }
+        }
+
+        [Test]
+        public async Task DoubledLineBreaksAreReadAsSingleLineBreaks()
+        {
+            using (NexusModsApiClient client = new NexusModsApiClient("test-key",
+                       new TestHandler(request => PageTextResponse(new JObject
+                       {
+                           ["summary"] = "Short text",
+                           ["description"] = "One\n\n<br />Two\n\n<br />\n\n<br />Three"
+                       }))))
+            {
+                NexusModPageText text = await client.GetModPageTextAsync("subnautica", 123, CancellationToken.None);
+                Assert.AreEqual("One\nTwo\n\nThree", text.Description);
             }
         }
 

@@ -42,7 +42,11 @@ namespace DaftAppleGames.Editor.ModPublisher
             get => shortDescription;
             internal set => shortDescription = value;
         }
-        public TextAsset DescriptionFile => descriptionFile;
+        public TextAsset DescriptionFile
+        {
+            get => descriptionFile;
+            internal set => descriptionFile = value;
+        }
         public string Description => fileDescription;
         public string FileCategory => fileCategory;
         public bool ArchiveExistingVersion => archiveExistingVersion;

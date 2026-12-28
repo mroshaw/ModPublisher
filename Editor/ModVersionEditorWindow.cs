@@ -679,6 +679,7 @@ namespace DaftAppleGames.Editor.ModPublisher
                                    pageText.Description != currentDescription;
             if (!saveShortDescription && !saveDescription)
             {
+                SetDescriptionFileIfEmpty(entry, path);
                 EditorUtility.DisplayDialog(WindowTitle, $"Nexus has no different text for {entry.Name}.", "OK");
                 return;
             }
@@ -721,7 +722,20 @@ namespace DaftAppleGames.Editor.ModPublisher
                 saved += "\n• Short Description";
             }
 
+            SetDescriptionFileIfEmpty(entry, path);
             EditorUtility.DisplayDialog(WindowTitle, $"Updated from the Nexus page for {entry.Name}:\n{saved}", "OK");
+        }
+
+        private void SetDescriptionFileIfEmpty(ModVersionEntry entry, string path)
+        {
+            if (entry.NexusMods.DescriptionFile != null || !File.Exists(path))
+            {
+                return;
+            }
+
+            entry.NexusMods.DescriptionFile = AssetDatabase.LoadAssetAtPath<TextAsset>(path);
+            ModVersionSettings.Instance.SaveSettings();
+            settingsObject.Update();
         }
 
         private void UpdateUploadProgress(

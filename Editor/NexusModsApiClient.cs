@@ -270,9 +270,10 @@ namespace DaftAppleGames.Editor.ModPublisher
             }
         }
 
-        // Nexus stores page text with HTML entities and a <br /> after each line break
+        // Nexus stores page text with HTML entities and a <br /> after each line break,
+        // or after two line breaks where the text was submitted with a CRLF
         private static string DecodePageText(string text) =>
-            WebUtility.HtmlDecode(Regex.Replace(text ?? string.Empty, "\\r?\\n<br ?/?>|<br ?/?>", "\n"));
+            WebUtility.HtmlDecode(Regex.Replace(text ?? string.Empty, "[\\r\\n]*<br ?/?>", "\n"));
 
         private async Task UpdateModPageAsync(
             string globalModId,
@@ -289,7 +290,8 @@ namespace DaftAppleGames.Editor.ModPublisher
 
             if (!string.IsNullOrWhiteSpace(pageDescription))
             {
-                body["description"] = pageDescription;
+                // Nexus stores a CRLF as two line breaks
+                body["description"] = pageDescription.Replace("\r\n", "\n");
             }
 
             await SendApiRequestAsync(
