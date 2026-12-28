@@ -143,6 +143,60 @@ namespace DaftAppleGames.Editor.ModPublisher
         }
 
         /// <summary>
+        /// Checks that the mod page's text can be fetched and saved to the mod
+        /// </summary>
+        public bool TryValidatePageDownload(ModVersionEntry entry, string apiKey, out string error)
+        {
+            error = null;
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                error = "Enter your Nexus Mods personal API key.";
+                return false;
+            }
+
+            if (!int.TryParse(entry.NexusMods.GameScopedModId, out _) ||
+                string.IsNullOrWhiteSpace(entry.NexusMods.GameDomain))
+            {
+                error = "Enter the Nexus game domain and the game-scoped mod ID from the mod page URL.";
+                return false;
+            }
+
+            if (GetDescriptionSavePath(entry) == null)
+            {
+                error = "Assign a Description File, or a Manifest or plugin script inside the mod's folder under Assets/Mods.";
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Gets the text currently on the mod page
+        /// </summary>
+        public async Task<NexusModPageText> GetPageTextAsync(
+            ModVersionEntry entry,
+            string apiKey,
+            CancellationToken cancellationToken)
+        {
+            using (NexusModsApiClient client = new NexusModsApiClient(apiKey))
+            {
+                return await client.GetModPageTextAsync(
+                    entry.NexusMods.GameDomain,
+                    int.Parse(entry.NexusMods.GameScopedModId),
+                    cancellationToken);
+            }
+        }
+
+        /// <summary>
+        /// Returns the path that the mod page's description is saved to, which may not exist yet
+        /// </summary>
+        public static string GetDescriptionSavePath(ModVersionEntry entry) =>
+            entry.NexusMods.DescriptionFile != null
+                ? AssetDatabase.GetAssetPath(entry.NexusMods.DescriptionFile)
+                : GetDefaultDescriptionFilePath(AssetDatabase.GetAssetPath(entry.Manifest)) ??
+                  GetDefaultDescriptionFilePath(AssetDatabase.GetAssetPath(entry.PluginScript));
+
+        /// <summary>
         /// Returns the default description file path for the mod folder containing the given asset,
         /// or null when the asset is not in a folder under Assets/Mods
         /// </summary>
@@ -185,14 +239,8 @@ namespace DaftAppleGames.Editor.ModPublisher
 
         private static string GetDescriptionFilePath(ModVersionEntry entry)
         {
-            if (entry.NexusMods.DescriptionFile != null)
-            {
-                return AssetDatabase.GetAssetPath(entry.NexusMods.DescriptionFile);
-            }
-
-            string defaultPath = GetDefaultDescriptionFilePath(AssetDatabase.GetAssetPath(entry.Manifest)) ??
-                                 GetDefaultDescriptionFilePath(AssetDatabase.GetAssetPath(entry.PluginScript));
-            return defaultPath != null && File.Exists(defaultPath) ? defaultPath : null;
+            string path = GetDescriptionSavePath(entry);
+            return entry.NexusMods.DescriptionFile != null || File.Exists(path) ? path : null;
         }
 
         private static string DescribePageUpdates(ModVersionEntry entry)

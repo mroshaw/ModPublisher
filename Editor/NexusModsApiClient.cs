@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -10,9 +12,25 @@ using Newtonsoft.Json.Linq;
 
 namespace DaftAppleGames.Editor.ModPublisher
 {
+    public sealed class NexusModPageText
+    {
+        public NexusModPageText(string shortDescription, string description)
+        {
+            ShortDescription = shortDescription;
+            Description = description;
+        }
+
+        public string ShortDescription { get; }
+        public string Description { get; }
+    }
+
     public sealed class NexusModsApiClient : IDisposable
     {
         private const string ApiBaseUrl = "https://api.nexusmods.com/v3";
+        // The v3 API does not return a mod's short description
+        private const string GraphQlUrl = "https://api.nexusmods.com/v2/graphql";
+        private const string ModPageTextQuery =
+            "query($ids:[CompositeDomainWithIdInput!]!){legacyModsByDomain(ids:$ids){nodes{summary description}}}";
         private const int MaximumUploadPollAttempts = 60;
         private const int UploadPollDelayMilliseconds = 2000;
 
@@ -208,6 +226,53 @@ namespace DaftAppleGames.Editor.ModPublisher
                 cancellationToken);
             progress.Report(new UploadProgress(1.0f, "Update complete."));
         }
+
+        /// <summary>
+        /// Gets the mod page's current short description and BBCode description source
+        /// </summary>
+        public async Task<NexusModPageText> GetModPageTextAsync(
+            string gameDomain,
+            int gameScopedModId,
+            CancellationToken cancellationToken)
+        {
+            JObject body = new JObject
+            {
+                ["query"] = ModPageTextQuery,
+                ["variables"] = new JObject
+                {
+                    ["ids"] = new JArray(new JObject
+                    {
+                        ["gameDomain"] = gameDomain,
+                        ["modId"] = gameScopedModId
+                    })
+                }
+            };
+            using (StringContent content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            using (HttpResponseMessage response = await apiClient.PostAsync(GraphQlUrl, content, cancellationToken))
+            {
+                await EnsureSuccessAsync(response, "get the Nexus mod page text");
+                JObject json = JObject.Parse(await response.Content.ReadAsStringAsync());
+                if (json["errors"] is JArray errors && errors.Count > 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Nexus could not return the mod page text: {errors[0].Value<string>("message")}");
+                }
+
+                JArray nodes = RequireArray(RequireObject(RequireObject(json, "data"), "legacyModsByDomain"), "nodes");
+                if (nodes.Count == 0)
+                {
+                    throw new InvalidOperationException($"Nexus did not find mod {gameScopedModId} in '{gameDomain}'.");
+                }
+
+                return new NexusModPageText(
+                    DecodePageText(nodes[0].Value<string>("summary")),
+                    DecodePageText(nodes[0].Value<string>("description")));
+            }
+        }
+
+        // Nexus stores page text with HTML entities and a <br /> after each line break
+        private static string DecodePageText(string text) =>
+            WebUtility.HtmlDecode(Regex.Replace(text ?? string.Empty, "\\r?\\n<br ?/?>|<br ?/?>", "\n"));
 
         private async Task UpdateModPageAsync(
             string globalModId,

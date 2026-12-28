@@ -37,7 +37,11 @@ namespace DaftAppleGames.Editor.ModPublisher
         public string GameScopedModId => gameScopedModId;
         public string GameDomain => gameDomain;
         public string DisplayName => displayName;
-        public string ShortDescription => shortDescription;
+        public string ShortDescription
+        {
+            get => shortDescription;
+            internal set => shortDescription = value;
+        }
         public TextAsset DescriptionFile => descriptionFile;
         public string Description => fileDescription;
         public string FileCategory => fileCategory;

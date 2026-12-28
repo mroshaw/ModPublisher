@@ -112,6 +112,54 @@ namespace DaftAppleGames.Editor.ModPublisher.Tests
             }
         }
 
+        [Test]
+        public async Task PageTextIsReturnedAsBBCodeSource()
+        {
+            using (NexusModsApiClient client = new NexusModsApiClient("test-key", new TestHandler(request =>
+                   {
+                       Assert.AreEqual("https://api.nexusmods.com/v2/graphql", request.RequestUri.AbsoluteUri);
+                       JObject body = JObject.Parse(request.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                       Assert.AreEqual("subnautica", (string)body["variables"]["ids"][0]["gameDomain"]);
+                       Assert.AreEqual(123, (int)body["variables"]["ids"][0]["modId"]);
+                       return PageTextResponse(new JObject
+                       {
+                           ["summary"] = "Cats &amp; dogs",
+                           ["description"] = "[b]One[/b]\n<br />\n<br />C:&#92;Mods &lt;folder&gt;<br />End"
+                       });
+                   })))
+            {
+                NexusModPageText text = await client.GetModPageTextAsync("subnautica", 123, CancellationToken.None);
+                Assert.AreEqual("Cats & dogs", text.ShortDescription);
+                Assert.AreEqual("[b]One[/b]\n\nC:\\Mods <folder>\nEnd", text.Description);
+            }
+        }
+
+        [Test]
+        public async Task MissingModIsReportedWhenGettingPageText()
+        {
+            using (NexusModsApiClient client = new NexusModsApiClient("test-key",
+                       new TestHandler(request => PageTextResponse())))
+            {
+                try
+                {
+                    await client.GetModPageTextAsync("subnautica", 123, CancellationToken.None);
+                }
+                catch (InvalidOperationException exception)
+                {
+                    StringAssert.Contains("did not find mod 123", exception.Message);
+                    return;
+                }
+
+                Assert.Fail("Expected a missing mod to be reported.");
+            }
+        }
+
+        private static HttpResponseMessage PageTextResponse(params JObject[] nodes) =>
+            Response(HttpStatusCode.OK, new JObject
+            {
+                ["data"] = new JObject { ["legacyModsByDomain"] = new JObject { ["nodes"] = new JArray(nodes) } }
+            }.ToString());
+
         // Stops at the upload request that follows the page update
         private async Task<JObject> PublishAndCapturePageUpdate(string shortDescription, string pageDescription)
         {

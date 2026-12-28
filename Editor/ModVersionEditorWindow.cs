@@ -346,7 +346,7 @@ namespace DaftAppleGames.Editor.ModPublisher
                 File.Exists(generatedZipPath)
                     ? $"Archive: {Path.GetFileName(generatedZipPath)}  →  {sites}"
                     : $"Archive not built: {Path.GetFileName(generatedZipPath)}",
-                GUILayout.MinWidth(300.0f));
+                GUILayout.MinWidth(220.0f));
 
             GUI.enabled = uploadingModIndex < 0;
             if (GUILayout.Button($"Publish {displayName} v{version}", GUILayout.Width(280.0f)))
@@ -358,6 +358,11 @@ namespace DaftAppleGames.Editor.ModPublisher
             if (GUILayout.Button("Update Nexus meta", GUILayout.Width(140.0f)))
             {
                 UpdateNexusMeta(index);
+            }
+
+            if (GUILayout.Button("Get Nexus meta", GUILayout.Width(120.0f)))
+            {
+                GetNexusMeta(index);
             }
 
             GUI.enabled = true;
@@ -610,6 +615,113 @@ namespace DaftAppleGames.Editor.ModPublisher
                 uploadingModIndex = -1;
                 Repaint();
             }
+        }
+
+        private async void GetNexusMeta(int index)
+        {
+            settingsObject.ApplyModifiedProperties();
+            ModVersionEntry entry = ModVersionSettings.Instance.Mods[index];
+            NexusModPublishingTarget target = new NexusModPublishingTarget();
+            if (!target.TryValidatePageDownload(entry, nexusApiKey, out string error))
+            {
+                EditorUtility.DisplayDialog(WindowTitle, error, "OK");
+                return;
+            }
+
+            uploadingModIndex = index;
+            uploadProgress = 0.5f;
+            uploadStatus = "Getting Nexus mod page...";
+            CancellationTokenSource cancellation = new CancellationTokenSource();
+            uploadCancellation = cancellation;
+
+            try
+            {
+                NexusModPageText pageText = await target.GetPageTextAsync(entry, nexusApiKey, cancellation.Token);
+                SaveNexusMeta(entry, pageText);
+            }
+            catch (OperationCanceledException)
+            {
+                Debug.LogWarning($"Getting the Nexus page for {entry.Name} was cancelled.");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorUtility.DisplayDialog(
+                    WindowTitle,
+                    $"Getting the Nexus page for {entry.Name} failed.\n\n{exception.Message}",
+                    "OK");
+            }
+            finally
+            {
+                cancellation.Dispose();
+                if (uploadCancellation == cancellation)
+                {
+                    uploadCancellation = null;
+                }
+
+                uploadingModIndex = -1;
+                Repaint();
+            }
+        }
+
+        private void SaveNexusMeta(ModVersionEntry entry, NexusModPageText pageText)
+        {
+            string path = NexusModPublishingTarget.GetDescriptionSavePath(entry);
+            string currentShortDescription = entry.NexusMods.ShortDescription ?? string.Empty;
+            string currentDescription = File.Exists(path)
+                ? File.ReadAllText(path).Replace("\r\n", "\n")
+                : string.Empty;
+
+            // Text that is blank on Nexus does not replace the mod's own text
+            bool saveShortDescription = !string.IsNullOrWhiteSpace(pageText.ShortDescription) &&
+                                        pageText.ShortDescription != currentShortDescription;
+            bool saveDescription = !string.IsNullOrWhiteSpace(pageText.Description) &&
+                                   pageText.Description != currentDescription;
+            if (!saveShortDescription && !saveDescription)
+            {
+                EditorUtility.DisplayDialog(WindowTitle, $"Nexus has no different text for {entry.Name}.", "OK");
+                return;
+            }
+
+            string replaced = string.Empty;
+            if (saveShortDescription && !string.IsNullOrWhiteSpace(currentShortDescription))
+            {
+                replaced += "\n• Short Description";
+            }
+
+            if (saveDescription && !string.IsNullOrWhiteSpace(currentDescription))
+            {
+                replaced += $"\n• {path}";
+            }
+
+            if (replaced.Length > 0 && !EditorUtility.DisplayDialog(
+                    "Get Nexus Meta",
+                    $"The text on Nexus for {entry.Name} is different. Replace your local text in:\n{replaced}\n\nThis cannot be undone.",
+                    "Yes, Replace",
+                    "Cancel"))
+            {
+                return;
+            }
+
+            string saved = string.Empty;
+            if (saveDescription)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, pageText.Description.Replace("\n", Environment.NewLine));
+                AssetDatabase.ImportAsset(path);
+                saved += $"\n• {path}";
+            }
+
+            if (saveShortDescription)
+            {
+                entry.NexusMods.ShortDescription = pageText.ShortDescription;
+                clearTextFocus = true;
+                ModVersionSettings.Instance.SaveSettings();
+                settingsObject.Update();
+                saved += "\n• Short Description";
+            }
+
+            EditorUtility.DisplayDialog(WindowTitle, $"Updated from the Nexus page for {entry.Name}:\n{saved}", "OK");
         }
 
         private void UpdateUploadProgress(
