@@ -36,7 +36,9 @@ Publishing to Nexus also updates the mod page's text, before the ZIP is uploaded
 - **Short Description**: the plain-text summary, up to 350 characters. Leave it blank to keep the page's current summary.
 - **Description File**: a text file containing the BBCode source of the page's Description. Leave it empty to use `Assets/Mods/<mod folder>/media/NexusDescription.txt`, where the mod folder is the one containing the mod's Manifest, or its plugin script if the Manifest is stored elsewhere. If no file is found, the page's current description is kept. An empty file is reported as an error.
 
-Each publish replaces the page's text, including any edits made on the Nexus site. If the page update fails, nothing is uploaded. These fields need the **Game Domain** and **Game Scoped Mod Id**, and your Nexus account must be on the mod's team. The existing **Description** field is separate: it describes the uploaded file. Nexus currently marks the mod page update endpoint as experimental.
+To update only this text, click **Update Nexus meta** next to the mod's **Publish** button. No file is uploaded, the archive does not need to be built, and the mod's version is unchanged. The button is available when **Nexus** is checked in the mod's Publishing Sites.
+
+Each publish or meta update replaces the page's text, including any edits made on the Nexus site. If the page update fails, nothing is uploaded. These fields need the **Game Domain** and **Game Scoped Mod Id**, and your Nexus account must be on the mod's team. The existing **Description** field is separate: it describes the uploaded file. Nexus currently marks the mod page update endpoint as experimental.
 
 Use **Add Mod** below the mod list to create a clean entry for a first `1.0.0` release. Increasing the list size manually is also supported; new entries are reset to the same defaults instead of inheriting the previous mod's values.
 

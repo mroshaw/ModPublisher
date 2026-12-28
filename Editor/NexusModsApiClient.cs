@@ -185,6 +185,30 @@ namespace DaftAppleGames.Editor.ModPublisher
             return RequireString(data, "id");
         }
 
+        /// <summary>
+        /// Updates the mod page's short description and BBCode description without uploading a file.
+        /// Blank values are left unchanged on the page.
+        /// </summary>
+        public async Task UpdateModPageAsync(
+            NexusModsUploadOptions options,
+            string pageDescription,
+            IProgress<UploadProgress> progress,
+            CancellationToken cancellationToken)
+        {
+            progress.Report(new UploadProgress(0.1f, "Resolving Nexus mod..."));
+            string globalModId = await ResolveGlobalModIdAsync(
+                options.GameDomain,
+                options.GameScopedModId,
+                cancellationToken);
+            progress.Report(new UploadProgress(0.5f, "Updating Nexus mod page..."));
+            await UpdateModPageAsync(
+                globalModId,
+                options.ShortDescription,
+                pageDescription,
+                cancellationToken);
+            progress.Report(new UploadProgress(1.0f, "Update complete."));
+        }
+
         private async Task UpdateModPageAsync(
             string globalModId,
             string shortDescription,

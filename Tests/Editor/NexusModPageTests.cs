@@ -84,6 +84,34 @@ namespace DaftAppleGames.Editor.ModPublisher.Tests
             }
         }
 
+        [Test]
+        public async Task MetaUpdateChangesPageTextWithoutUploading()
+        {
+            int requests = 0;
+            NexusModsUploadOptions options = new NexusModsUploadOptions();
+            SetField(options, "gameScopedModId", "123");
+            SetField(options, "shortDescription", "Short text");
+            using (NexusModsApiClient client = new NexusModsApiClient("test-key", new TestHandler(request =>
+                   {
+                       if (++requests == 1)
+                       {
+                           return Response(HttpStatusCode.OK, "{\"data\":{\"id\":\"987\"}}");
+                       }
+
+                       Assert.AreEqual("PATCH", request.Method.Method);
+                       Assert.AreEqual("https://api.nexusmods.com/v3/mods/987", request.RequestUri.AbsoluteUri);
+                       JObject body = JObject.Parse(request.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                       Assert.AreEqual("Short text", (string)body["summary"]);
+                       Assert.AreEqual("[b]Bold[/b]", (string)body["description"]);
+                       return Response(HttpStatusCode.NoContent, "");
+                   })))
+            {
+                await client.UpdateModPageAsync(options, "[b]Bold[/b]", new Progress<UploadProgress>(),
+                    CancellationToken.None);
+                Assert.AreEqual(2, requests);
+            }
+        }
+
         // Stops at the upload request that follows the page update
         private async Task<JObject> PublishAndCapturePageUpdate(string shortDescription, string pageDescription)
         {

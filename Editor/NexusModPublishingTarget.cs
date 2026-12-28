@@ -32,24 +32,13 @@ namespace DaftAppleGames.Editor.ModPublisher
                 return false;
             }
 
-            string descriptionFilePath = GetDescriptionFilePath(context.Entry);
-            if (descriptionFilePath != null && string.IsNullOrWhiteSpace(File.ReadAllText(descriptionFilePath)))
+            if (!TryValidatePageText(context.Entry, out bool hasPageText, out error))
             {
-                error = $"The Nexus description file is empty:\n{descriptionFilePath}";
-                return false;
-            }
-
-            // Nexus collapses whitespace before checking the length
-            string shortDescription = Regex.Replace(options.ShortDescription ?? string.Empty, "\\s+", " ").Trim();
-            if (shortDescription.Length > MaximumShortDescriptionLength)
-            {
-                error = $"The Nexus short description is {shortDescription.Length} characters. The maximum is {MaximumShortDescriptionLength}.";
                 return false;
             }
 
             bool needsModId = string.IsNullOrWhiteSpace(options.FileGroupId) ||
-                              descriptionFilePath != null ||
-                              shortDescription.Length > 0 ||
+                              hasPageText ||
                               !string.IsNullOrWhiteSpace(context.Changelog);
             if (needsModId &&
                 string.IsNullOrWhiteSpace(options.GameScopedModId))
@@ -99,6 +88,61 @@ namespace DaftAppleGames.Editor.ModPublisher
         }
 
         /// <summary>
+        /// Checks that the mod page's text can be updated without publishing a file
+        /// </summary>
+        public bool TryValidatePageUpdate(ModVersionEntry entry, string apiKey, out string error)
+        {
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                error = "Enter your Nexus Mods personal API key.";
+                return false;
+            }
+
+            if (!TryValidatePageText(entry, out bool hasPageText, out error))
+            {
+                return false;
+            }
+
+            if (!hasPageText)
+            {
+                error = "Enter a Short Description or provide a Description File before updating the Nexus mod page.";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(entry.NexusMods.GameScopedModId) ||
+                string.IsNullOrWhiteSpace(entry.NexusMods.GameDomain))
+            {
+                error = "Enter the Nexus game domain and the game-scoped mod ID from the mod page URL.";
+                return false;
+            }
+
+            return true;
+        }
+
+        public string DescribePageUpdate(ModVersionEntry entry) =>
+            $"{entry.NexusMods.GameDomain}/mods/{entry.NexusMods.GameScopedModId}" + DescribePageUpdates(entry);
+
+        /// <summary>
+        /// Updates the mod page's short description and description without publishing a file
+        /// </summary>
+        public async Task UpdatePageAsync(
+            ModVersionEntry entry,
+            string apiKey,
+            IProgress<UploadProgress> progress,
+            CancellationToken cancellationToken)
+        {
+            using (NexusModsApiClient client = new NexusModsApiClient(apiKey))
+            {
+                string descriptionFilePath = GetDescriptionFilePath(entry);
+                await client.UpdateModPageAsync(
+                    entry.NexusMods,
+                    descriptionFilePath == null ? null : File.ReadAllText(descriptionFilePath),
+                    progress,
+                    cancellationToken);
+            }
+        }
+
+        /// <summary>
         /// Returns the default description file path for the mod folder containing the given asset,
         /// or null when the asset is not in a folder under Assets/Mods
         /// </summary>
@@ -114,6 +158,29 @@ namespace DaftAppleGames.Editor.ModPublisher
             return modFolderEnd < 0
                 ? null
                 : assetPath.Substring(0, modFolderEnd + 1) + DefaultDescriptionFile;
+        }
+
+        private static bool TryValidatePageText(ModVersionEntry entry, out bool hasPageText, out string error)
+        {
+            hasPageText = false;
+            error = null;
+            string descriptionFilePath = GetDescriptionFilePath(entry);
+            if (descriptionFilePath != null && string.IsNullOrWhiteSpace(File.ReadAllText(descriptionFilePath)))
+            {
+                error = $"The Nexus description file is empty:\n{descriptionFilePath}";
+                return false;
+            }
+
+            // Nexus collapses whitespace before checking the length
+            string shortDescription = Regex.Replace(entry.NexusMods.ShortDescription ?? string.Empty, "\\s+", " ").Trim();
+            if (shortDescription.Length > MaximumShortDescriptionLength)
+            {
+                error = $"The Nexus short description is {shortDescription.Length} characters. The maximum is {MaximumShortDescriptionLength}.";
+                return false;
+            }
+
+            hasPageText = descriptionFilePath != null || shortDescription.Length > 0;
+            return true;
         }
 
         private static string GetDescriptionFilePath(ModVersionEntry entry)

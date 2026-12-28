@@ -360,6 +360,12 @@ namespace DaftAppleGames.Editor.ModPublisher
                 Publish(index);
             }
 
+            GUI.enabled = uploadingModIndex < 0 && entry.PublishesTo(ModHostingSite.Nexus);
+            if (GUILayout.Button("Update Nexus meta", GUILayout.Width(140.0f)))
+            {
+                UpdateNexusMeta(index);
+            }
+
             GUI.enabled = true;
             EditorGUILayout.EndHorizontal();
 
@@ -531,6 +537,65 @@ namespace DaftAppleGames.Editor.ModPublisher
             catch (OperationCanceledException)
             {
                 Debug.LogWarning($"Publishing {entry.Name} was cancelled.");
+            }
+            finally
+            {
+                cancellation.Dispose();
+                if (uploadCancellation == cancellation)
+                {
+                    uploadCancellation = null;
+                }
+
+                uploadingModIndex = -1;
+                Repaint();
+            }
+        }
+
+        private async void UpdateNexusMeta(int index)
+        {
+            settingsObject.ApplyModifiedProperties();
+            ModVersionEntry entry = ModVersionSettings.Instance.Mods[index];
+            NexusModPublishingTarget target = new NexusModPublishingTarget();
+            if (!target.TryValidatePageUpdate(entry, nexusApiKey, out string error))
+            {
+                EditorUtility.DisplayDialog(WindowTitle, error, "OK");
+                return;
+            }
+
+            bool confirmed = EditorUtility.DisplayDialog(
+                "Update Nexus Meta",
+                $"Replace the text on the Nexus page for {entry.Name}?\n\n{target.DescribePageUpdate(entry)}",
+                "Yes, Update",
+                "Cancel");
+            if (!confirmed)
+            {
+                return;
+            }
+
+            uploadingModIndex = index;
+            uploadProgress = 0.0f;
+            uploadStatus = "Starting update...";
+            CancellationTokenSource cancellation = new CancellationTokenSource();
+            uploadCancellation = cancellation;
+
+            try
+            {
+                Progress<UploadProgress> progress = new Progress<UploadProgress>(value =>
+                    UpdateUploadProgress(value, target.DisplayName, 0, 1));
+                await target.UpdatePageAsync(entry, nexusApiKey, progress, cancellation.Token);
+                EditorUtility.DisplayDialog(WindowTitle, $"Updated the Nexus page for {entry.Name}.", "OK");
+            }
+            catch (OperationCanceledException)
+            {
+                Debug.LogWarning($"Updating the Nexus page for {entry.Name} was cancelled.");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorUtility.DisplayDialog(
+                    WindowTitle,
+                    $"Updating the Nexus page for {entry.Name} failed.\n\n{exception.Message}",
+                    "OK");
             }
             finally
             {
