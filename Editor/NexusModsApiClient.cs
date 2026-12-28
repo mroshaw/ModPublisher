@@ -22,17 +22,18 @@ namespace DaftAppleGames.Editor.ModPublisher
         /// <summary>
         /// Creates a Nexus Mods v3 API client using the supplied personal API key
         /// </summary>
-        public NexusModsApiClient(string apiKey)
+        public NexusModsApiClient(string apiKey, HttpMessageHandler handler = null)
         {
-            apiClient = new HttpClient();
+            apiClient = handler == null ? new HttpClient() : new HttpClient(handler);
             apiClient.DefaultRequestHeaders.Add("apikey", apiKey);
             apiClient.DefaultRequestHeaders.Add("User-Agent", "DaftAppleModTools-UnityEditor");
-            uploadClient = new HttpClient();
+            uploadClient = handler == null ? new HttpClient() : new HttpClient(handler);
         }
 
         /// <summary>
         /// Uploads an archive and creates a file when no Group ID is configured, or a new version otherwise.
         /// Returns the new file ID or version ID respectively. Invokes onFileCreated before adding the changelog.
+        /// Any supplied short description or BBCode page description is applied to the mod page before uploading.
         /// </summary>
         public async Task<string> UploadNewVersionAsync(
             NexusModsUploadOptions options,
@@ -41,17 +42,30 @@ namespace DaftAppleGames.Editor.ModPublisher
             string changelog,
             IProgress<UploadProgress> progress,
             CancellationToken cancellationToken,
-            Action onFileCreated = null)
+            Action onFileCreated = null,
+            string pageDescription = null)
         {
             FileInfo fileInfo = new FileInfo(zipFilePath);
             bool creatingFile = string.IsNullOrWhiteSpace(options.FileGroupId);
+            bool updatingModPage = !string.IsNullOrWhiteSpace(options.ShortDescription) ||
+                                   !string.IsNullOrWhiteSpace(pageDescription);
             string globalModId = null;
-            if (creatingFile || !string.IsNullOrWhiteSpace(changelog))
+            if (creatingFile || updatingModPage || !string.IsNullOrWhiteSpace(changelog))
             {
                 progress.Report(new UploadProgress(0.01f, "Resolving Nexus mod..."));
                 globalModId = await ResolveGlobalModIdAsync(
                     options.GameDomain,
                     options.GameScopedModId,
+                    cancellationToken);
+            }
+
+            if (updatingModPage)
+            {
+                progress.Report(new UploadProgress(0.015f, "Updating Nexus mod page..."));
+                await UpdateModPageAsync(
+                    globalModId,
+                    options.ShortDescription,
+                    pageDescription,
                     cancellationToken);
             }
 
@@ -169,6 +183,31 @@ namespace DaftAppleGames.Editor.ModPublisher
                 cancellationToken);
             JObject data = RequireObject(response, "data");
             return RequireString(data, "id");
+        }
+
+        private async Task UpdateModPageAsync(
+            string globalModId,
+            string shortDescription,
+            string pageDescription,
+            CancellationToken cancellationToken)
+        {
+            // Nexus leaves omitted fields unchanged and rejects blank ones
+            JObject body = new JObject();
+            if (!string.IsNullOrWhiteSpace(shortDescription))
+            {
+                body["summary"] = shortDescription;
+            }
+
+            if (!string.IsNullOrWhiteSpace(pageDescription))
+            {
+                body["description"] = pageDescription;
+            }
+
+            await SendApiRequestAsync(
+                new HttpMethod("PATCH"),
+                $"/mods/{Uri.EscapeDataString(globalModId)}",
+                body,
+                cancellationToken);
         }
 
         /// <summary>

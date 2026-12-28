@@ -1,11 +1,18 @@
 using System;
+using System.IO;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using UnityEditor;
 
 namespace DaftAppleGames.Editor.ModPublisher
 {
     public sealed class NexusModPublishingTarget : IModPublishingTarget
     {
+        private const string ModsFolder = "Assets/Mods/";
+        private const string DefaultDescriptionFile = "media/NexusDescription.txt";
+        private const int MaximumShortDescriptionLength = 350;
+
         public ModHostingSite Site => ModHostingSite.Nexus;
         public string DisplayName => "Nexus Mods";
 
@@ -25,19 +32,36 @@ namespace DaftAppleGames.Editor.ModPublisher
                 return false;
             }
 
+            string descriptionFilePath = GetDescriptionFilePath(context.Entry);
+            if (descriptionFilePath != null && string.IsNullOrWhiteSpace(File.ReadAllText(descriptionFilePath)))
+            {
+                error = $"The Nexus description file is empty:\n{descriptionFilePath}";
+                return false;
+            }
+
+            // Nexus collapses whitespace before checking the length
+            string shortDescription = Regex.Replace(options.ShortDescription ?? string.Empty, "\\s+", " ").Trim();
+            if (shortDescription.Length > MaximumShortDescriptionLength)
+            {
+                error = $"The Nexus short description is {shortDescription.Length} characters. The maximum is {MaximumShortDescriptionLength}.";
+                return false;
+            }
+
             bool needsModId = string.IsNullOrWhiteSpace(options.FileGroupId) ||
+                              descriptionFilePath != null ||
+                              shortDescription.Length > 0 ||
                               !string.IsNullOrWhiteSpace(context.Changelog);
             if (needsModId &&
                 string.IsNullOrWhiteSpace(options.GameScopedModId))
             {
-                error = "Enter the Nexus game-scoped mod ID from the mod page URL when creating a file or providing a changelog.";
+                error = "Enter the Nexus game-scoped mod ID from the mod page URL when creating a file or providing a changelog, short description or description file.";
                 return false;
             }
 
             if (needsModId &&
                 string.IsNullOrWhiteSpace(options.GameDomain))
             {
-                error = "Enter the Nexus game domain when creating a file or providing a changelog.";
+                error = "Enter the Nexus game domain when creating a file or providing a changelog, short description or description file.";
                 return false;
             }
 
@@ -45,9 +69,10 @@ namespace DaftAppleGames.Editor.ModPublisher
         }
 
         public string Describe(ModPublishingContext context) =>
-            string.IsNullOrWhiteSpace(context.Entry.NexusMods.FileGroupId)
+            (string.IsNullOrWhiteSpace(context.Entry.NexusMods.FileGroupId)
                 ? $"New Nexus Mods file on {context.Entry.NexusMods.GameDomain}/mods/{context.Entry.NexusMods.GameScopedModId}"
-                : $"Nexus Mods file group {context.Entry.NexusMods.FileGroupId}";
+                : $"Nexus Mods file group {context.Entry.NexusMods.FileGroupId}") +
+            DescribePageUpdates(context.Entry);
 
         public async Task<ModPublishingResult> PublishAsync(
             ModPublishingContext context,
@@ -56,6 +81,7 @@ namespace DaftAppleGames.Editor.ModPublisher
         {
             using (NexusModsApiClient client = new NexusModsApiClient(context.NexusApiKey))
             {
+                string descriptionFilePath = GetDescriptionFilePath(context.Entry);
                 bool creatingFile = string.IsNullOrWhiteSpace(context.Entry.NexusMods.FileGroupId);
                 string identifier = await client.UploadNewVersionAsync(
                     context.Entry.NexusMods,
@@ -64,11 +90,53 @@ namespace DaftAppleGames.Editor.ModPublisher
                     context.Changelog,
                     progress,
                     cancellationToken,
-                    () => ModVersionSettings.Instance.SaveSettings());
+                    () => ModVersionSettings.Instance.SaveSettings(),
+                    descriptionFilePath == null ? null : File.ReadAllText(descriptionFilePath));
                 return new ModPublishingResult(identifier, creatingFile
                     ? $"Nexus file Group ID: {identifier} (saved to mod configuration)"
                     : $"Nexus version ID: {identifier}");
             }
+        }
+
+        /// <summary>
+        /// Returns the default description file path for the mod folder containing the given asset,
+        /// or null when the asset is not in a folder under Assets/Mods
+        /// </summary>
+        public static string GetDefaultDescriptionFilePath(string assetPath)
+        {
+            if (string.IsNullOrEmpty(assetPath) ||
+                !assetPath.StartsWith(ModsFolder, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            int modFolderEnd = assetPath.IndexOf('/', ModsFolder.Length);
+            return modFolderEnd < 0
+                ? null
+                : assetPath.Substring(0, modFolderEnd + 1) + DefaultDescriptionFile;
+        }
+
+        private static string GetDescriptionFilePath(ModVersionEntry entry)
+        {
+            if (entry.NexusMods.DescriptionFile != null)
+            {
+                return AssetDatabase.GetAssetPath(entry.NexusMods.DescriptionFile);
+            }
+
+            string defaultPath = GetDefaultDescriptionFilePath(AssetDatabase.GetAssetPath(entry.Manifest)) ??
+                                 GetDefaultDescriptionFilePath(AssetDatabase.GetAssetPath(entry.PluginScript));
+            return defaultPath != null && File.Exists(defaultPath) ? defaultPath : null;
+        }
+
+        private static string DescribePageUpdates(ModVersionEntry entry)
+        {
+            string descriptionFilePath = GetDescriptionFilePath(entry);
+            string updates = descriptionFilePath == null
+                ? "\n   Page description: unchanged (no description file found)"
+                : $"\n   Page description: {descriptionFilePath}";
+            return string.IsNullOrWhiteSpace(entry.NexusMods.ShortDescription)
+                ? updates
+                : updates + "\n   Short description: updated";
         }
     }
 }

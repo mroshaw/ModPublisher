@@ -26,10 +26,17 @@ The connection section starts collapsed to keep credentials out of the way durin
 
 Each mod entry has a **Publishing Sites** flags field. Check **Nexus**, **GitHub**, or both. Existing entries default to Nexus. Site-specific metadata remains on the mod:
 
-- Nexus stores the file group, game/mod identifiers, description, and upload behavior.
+- Nexus stores the file group, game/mod identifiers, short description, description file, file description, and upload behavior.
 - GitHub stores the tag/title templates, optional target branch or commit, draft/prerelease state, and generated-release-notes preference.
 
 For the first Nexus upload, create the mod page on Nexus, enter its **Game Domain** and **Game Scoped Mod Id**, and leave **File Group Id** blank. Publishing creates a new file and automatically saves its returned Group ID for future versions. The ID is saved as soon as the file is created, even if adding the change log or publishing to another site subsequently fails. To update an existing file, enter its Group ID from the file's API Info dialog. A missing or invalid existing Group ID is reported as an error; it does not trigger automatic file creation. Nexus currently marks the file creation endpoint as experimental.
+
+Publishing to Nexus also updates the mod page's text, before the ZIP is uploaded:
+
+- **Short Description**: the plain-text summary, up to 350 characters. Leave it blank to keep the page's current summary.
+- **Description File**: a text file containing the BBCode source of the page's Description. Leave it empty to use `Assets/Mods/<mod folder>/media/NexusDescription.txt`, where the mod folder is the one containing the mod's Manifest, or its plugin script if the Manifest is stored elsewhere. If no file is found, the page's current description is kept. An empty file is reported as an error.
+
+Each publish replaces the page's text, including any edits made on the Nexus site. If the page update fails, nothing is uploaded. These fields need the **Game Domain** and **Game Scoped Mod Id**, and your Nexus account must be on the mod's team. The existing **Description** field is separate: it describes the uploaded file. Nexus currently marks the mod page update endpoint as experimental.
 
 Use **Add Mod** below the mod list to create a clean entry for a first `1.0.0` release. Increasing the list size manually is also supported; new entries are reset to the same defaults instead of inheriting the previous mod's values.
 

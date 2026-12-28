@@ -14,6 +14,11 @@ namespace DaftAppleGames.Editor.ModPublisher
         [SerializeField] private string gameScopedModId;
         [SerializeField] private string gameDomain = "subnauticabelowzero";
         [SerializeField] private string displayName;
+        [Tooltip("Plain-text summary shown on mod tiles and at the top of the Nexus mod page. Maximum 350 characters. Leave blank to keep the page's current summary.")]
+        [TextArea(2, 4)]
+        [SerializeField] private string shortDescription;
+        [Tooltip("Text file containing the BBCode source of the Nexus mod page's Description. Leave empty to use Assets/Mods/<mod folder>/media/NexusDescription.txt. If neither exists, the page's current description is kept.")]
+        [SerializeField] private TextAsset descriptionFile;
         [TextArea(3, 8)]
         [SerializeField] private string description;
         [SerializeField] private string fileCategory = "main";
@@ -31,6 +36,8 @@ namespace DaftAppleGames.Editor.ModPublisher
         public string GameScopedModId => gameScopedModId;
         public string GameDomain => gameDomain;
         public string DisplayName => displayName;
+        public string ShortDescription => shortDescription;
+        public TextAsset DescriptionFile => descriptionFile;
         public string Description => description;
         public string FileCategory => fileCategory;
         public bool ArchiveExistingVersion => archiveExistingVersion;

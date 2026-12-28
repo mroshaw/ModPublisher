@@ -184,6 +184,8 @@ namespace DaftAppleGames.Editor.ModPublisher
             nexusMods.FindPropertyRelative("gameScopedModId").stringValue = string.Empty;
             nexusMods.FindPropertyRelative("gameDomain").stringValue = "subnauticabelowzero";
             nexusMods.FindPropertyRelative("displayName").stringValue = string.Empty;
+            nexusMods.FindPropertyRelative("shortDescription").stringValue = string.Empty;
+            nexusMods.FindPropertyRelative("descriptionFile").objectReferenceValue = null;
             nexusMods.FindPropertyRelative("description").stringValue = string.Empty;
             nexusMods.FindPropertyRelative("fileCategory").stringValue = "main";
             nexusMods.FindPropertyRelative("archiveExistingVersion").boolValue = true;
