@@ -36,7 +36,6 @@ namespace DaftAppleGames.Editor.ModPublisher
         private Vector2 scrollPosition;
         private string nexusApiKey;
         private string gitHubToken;
-        [SerializeField] private string publishChangelog = string.Empty;
         private int uploadingModIndex = -1;
         private float uploadProgress;
         private string uploadStatus;
@@ -44,6 +43,7 @@ namespace DaftAppleGames.Editor.ModPublisher
         private bool settingsSavePending;
         private bool connectionSavePending;
         private bool showPublishingConnections;
+        private bool clearTextFocus;
         private double persistenceDueTime;
         private readonly HashSet<ModVersionEntry> expandedPublishRows = new HashSet<ModVersionEntry>();
         private readonly IModPublishingTarget[] publishingTargets =
@@ -89,6 +89,13 @@ namespace DaftAppleGames.Editor.ModPublisher
             EditorGUIUtility.labelWidth = EditorLabelWidth;
             settingsObject.Update();
 
+            // A focused text area keeps showing its old text after the change log is cleared
+            if (clearTextFocus)
+            {
+                GUI.FocusControl(null);
+                clearTextFocus = false;
+            }
+
             EditorGUILayout.HelpBox(
                 "Bumping updates the master version, plugin VersionString, and Manifest version. Publishing sends the generated ThunderKit/NexusMods ZIP to every site checked on the mod.",
                 MessageType.Info);
@@ -98,8 +105,6 @@ namespace DaftAppleGames.Editor.ModPublisher
             scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition);
             DrawModsList();
             ApplySettingsChanges();
-            EditorGUILayout.Space();
-            DrawPublishChangelog();
             EditorGUILayout.Space();
 
             for (int index = 0; index < modsProperty.arraySize; index++)
@@ -177,6 +182,7 @@ namespace DaftAppleGames.Editor.ModPublisher
             entryProperty.FindPropertyRelative("manifest").objectReferenceValue = null;
             SetVersion(entryProperty.FindPropertyRelative("version"), 1, 0, 0);
             SetVersion(entryProperty.FindPropertyRelative("currentPublishedVersion"), 0, 0, 0);
+            entryProperty.FindPropertyRelative("changeLogForNextPublish").stringValue = string.Empty;
             entryProperty.FindPropertyRelative("publishingSites").intValue = (int)ModHostingSite.Nexus;
 
             SerializedProperty nexusMods = entryProperty.FindPropertyRelative("nexusMods");
@@ -184,6 +190,8 @@ namespace DaftAppleGames.Editor.ModPublisher
             nexusMods.FindPropertyRelative("gameScopedModId").stringValue = string.Empty;
             nexusMods.FindPropertyRelative("gameDomain").stringValue = "subnauticabelowzero";
             nexusMods.FindPropertyRelative("displayName").stringValue = string.Empty;
+            nexusMods.FindPropertyRelative("shortDescription").stringValue = string.Empty;
+            nexusMods.FindPropertyRelative("descriptionFile").objectReferenceValue = null;
             nexusMods.FindPropertyRelative("description").stringValue = string.Empty;
             nexusMods.FindPropertyRelative("fileCategory").stringValue = "main";
             nexusMods.FindPropertyRelative("archiveExistingVersion").boolValue = true;
@@ -281,19 +289,6 @@ namespace DaftAppleGames.Editor.ModPublisher
             EditorGUILayout.Space();
         }
 
-        private void DrawPublishChangelog()
-        {
-            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            EditorGUILayout.LabelField("Change Log for Next Publish", EditorStyles.boldLabel);
-            publishChangelog = EditorGUILayout.TextArea(
-                publishChangelog,
-                GUILayout.MinHeight(EditorGUIUtility.singleLineHeight * 3.0f));
-            EditorGUILayout.HelpBox(
-                "This change log is sent to each selected site and retained after publishing.",
-                MessageType.None);
-            EditorGUILayout.EndVertical();
-        }
-
         private void DrawConnections()
         {
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
@@ -356,6 +351,12 @@ namespace DaftAppleGames.Editor.ModPublisher
             if (GUILayout.Button($"Publish {displayName} v{version}", GUILayout.Width(280.0f)))
             {
                 Publish(index);
+            }
+
+            GUI.enabled = uploadingModIndex < 0 && entry.PublishesTo(ModHostingSite.Nexus);
+            if (GUILayout.Button("Update Nexus meta", GUILayout.Width(140.0f)))
+            {
+                UpdateNexusMeta(index);
             }
 
             GUI.enabled = true;
@@ -429,7 +430,7 @@ namespace DaftAppleGames.Editor.ModPublisher
             ModPublishingContext context = new ModPublishingContext(
                 entry,
                 archivePath,
-                publishChangelog,
+                entry.ChangeLogForNextPublish,
                 nexusApiKey,
                 ModVersionSettings.Instance.GitHubOwner,
                 ModVersionSettings.Instance.GitHubRepository,
@@ -510,6 +511,14 @@ namespace DaftAppleGames.Editor.ModPublisher
                 if (failures.Count == 0)
                 {
                     entry.CurrentPublishedVersion.Set(entry.Version);
+
+                    // Keep any text entered while the upload was running, as it has not been published
+                    if (entry.ChangeLogForNextPublish == context.Changelog)
+                    {
+                        entry.ClearChangeLogForNextPublish();
+                        clearTextFocus = true;
+                    }
+
                     ModVersionSettings.Instance.SaveSettings();
                     settingsObject.Update();
                 }
@@ -529,6 +538,65 @@ namespace DaftAppleGames.Editor.ModPublisher
             catch (OperationCanceledException)
             {
                 Debug.LogWarning($"Publishing {entry.Name} was cancelled.");
+            }
+            finally
+            {
+                cancellation.Dispose();
+                if (uploadCancellation == cancellation)
+                {
+                    uploadCancellation = null;
+                }
+
+                uploadingModIndex = -1;
+                Repaint();
+            }
+        }
+
+        private async void UpdateNexusMeta(int index)
+        {
+            settingsObject.ApplyModifiedProperties();
+            ModVersionEntry entry = ModVersionSettings.Instance.Mods[index];
+            NexusModPublishingTarget target = new NexusModPublishingTarget();
+            if (!target.TryValidatePageUpdate(entry, nexusApiKey, out string error))
+            {
+                EditorUtility.DisplayDialog(WindowTitle, error, "OK");
+                return;
+            }
+
+            bool confirmed = EditorUtility.DisplayDialog(
+                "Update Nexus Meta",
+                $"Replace the text on the Nexus page for {entry.Name}?\n\n{target.DescribePageUpdate(entry)}",
+                "Yes, Update",
+                "Cancel");
+            if (!confirmed)
+            {
+                return;
+            }
+
+            uploadingModIndex = index;
+            uploadProgress = 0.0f;
+            uploadStatus = "Starting update...";
+            CancellationTokenSource cancellation = new CancellationTokenSource();
+            uploadCancellation = cancellation;
+
+            try
+            {
+                Progress<UploadProgress> progress = new Progress<UploadProgress>(value =>
+                    UpdateUploadProgress(value, target.DisplayName, 0, 1));
+                await target.UpdatePageAsync(entry, nexusApiKey, progress, cancellation.Token);
+                EditorUtility.DisplayDialog(WindowTitle, $"Updated the Nexus page for {entry.Name}.", "OK");
+            }
+            catch (OperationCanceledException)
+            {
+                Debug.LogWarning($"Updating the Nexus page for {entry.Name} was cancelled.");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorUtility.DisplayDialog(
+                    WindowTitle,
+                    $"Updating the Nexus page for {entry.Name} failed.\n\n{exception.Message}",
+                    "OK");
             }
             finally
             {

@@ -26,10 +26,19 @@ The connection section starts collapsed to keep credentials out of the way durin
 
 Each mod entry has a **Publishing Sites** flags field. Check **Nexus**, **GitHub**, or both. Existing entries default to Nexus. Site-specific metadata remains on the mod:
 
-- Nexus stores the file group, game/mod identifiers, description, and upload behavior.
+- Nexus stores the file group, game/mod identifiers, short description, description file, file description, and upload behavior.
 - GitHub stores the tag/title templates, optional target branch or commit, draft/prerelease state, and generated-release-notes preference.
 
 For the first Nexus upload, create the mod page on Nexus, enter its **Game Domain** and **Game Scoped Mod Id**, and leave **File Group Id** blank. Publishing creates a new file and automatically saves its returned Group ID for future versions. The ID is saved as soon as the file is created, even if adding the change log or publishing to another site subsequently fails. To update an existing file, enter its Group ID from the file's API Info dialog. A missing or invalid existing Group ID is reported as an error; it does not trigger automatic file creation. Nexus currently marks the file creation endpoint as experimental.
+
+Publishing to Nexus also updates the mod page's text, before the ZIP is uploaded:
+
+- **Short Description**: the plain-text summary, up to 350 characters. Leave it blank to keep the page's current summary.
+- **Description File**: a text file containing the BBCode source of the page's Description. Leave it empty to use `Assets/Mods/<mod folder>/media/NexusDescription.txt`, where the mod folder is the one containing the mod's Manifest, or its plugin script if the Manifest is stored elsewhere. If no file is found, the page's current description is kept. An empty file is reported as an error.
+
+To update only this text, click **Update Nexus meta** next to the mod's **Publish** button. No file is uploaded, the archive does not need to be built, and the mod's version is unchanged. The button is available when **Nexus** is checked in the mod's Publishing Sites.
+
+Each publish or meta update replaces the page's text, including any edits made on the Nexus site. If the page update fails, nothing is uploaded. These fields need the **Game Domain** and **Game Scoped Mod Id**, and your Nexus account must be on the mod's team. The existing **Description** field is separate: it describes the uploaded file. Nexus currently marks the mod page update endpoint as experimental.
 
 Use **Add Mod** below the mod list to create a clean entry for a first `1.0.0` release. Increasing the list size manually is also supported; new entries are reset to the same defaults instead of inheriting the previous mod's values.
 
@@ -53,11 +62,11 @@ For a display name of `Auto Locker Labels SV`, a manifest identity of `AutoLocke
 ## Publishing
 
 1. Build/deploy the mod so ThunderKit creates `ThunderKit/NexusMods/<manifest-name>.zip`.
-2. Enter the change log for the next publish.
+2. Enter the **Change Log For Next Publish** on the mod entry.
 3. Click the mod's **Publish** button and confirm the listed targets.
 
 Each publishing row can be collapsed or expanded by clicking its mod name. Collapsed rows keep the mod name, version, and current published version visible, while hiding the version and publishing controls. Rows start collapsed, and their collapsed state follows the mod when the list is sorted.
 
-The same staged ZIP and change log are sent to every checked site. Targets run independently, so a failure on one does not prevent the remaining selected targets from being attempted. The change log is retained after publishing until you edit or clear it manually.
+The same staged ZIP and change log are sent to every checked site. Targets run independently, so a failure on one does not prevent the remaining selected targets from being attempted. Each mod has its own change log, saved in `Assets/ModVersionSettings.asset`. It is cleared once the mod has been published successfully to every checked site. If any site fails or the upload is cancelled, it is kept so you can publish again.
 
 GitHub publishing checks for a release with the requested tag. If found, it overwrites the title, change log, and draft/prerelease settings, deletes all previous release assets, and uploads the current ZIP as the release's only asset. The existing tag is kept. Generated release notes are refreshed when enabled. Otherwise, it creates a release, using the existing tag if one is already present. The selected token must have access to the configured repository. Previous assets are deleted before uploading the new ZIP; if the upload fails, publish again to upload it.
