@@ -4,6 +4,7 @@
 
 ### Unreleased
 
+- Added a project-wide "Release Pipeline" setting. When set, publishing first runs that ThunderKit pipeline with the mod's Manifest, and only publishes if it succeeds and creates a new ZIP.
 - Added a Nexus Mods "Description File" property containing the mod page's BBCode description, defaulting to `Assets/Mods/<mod folder>/media/NexusDescription.txt`.
 - Added a Nexus Mods "Short Description" property for the mod page's plain-text summary.
 - Added an "Update Nexus meta" button to each mod that updates the Nexus page's short description and description without publishing files.

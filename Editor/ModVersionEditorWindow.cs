@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using ThunderKit.Core.Pipelines;
 using UnityEditor;
 using UnityEngine;
 
@@ -33,6 +34,7 @@ namespace DaftAppleGames.Editor.ModPublisher
         private SerializedProperty modsProperty;
         private SerializedProperty gitHubOwnerProperty;
         private SerializedProperty gitHubRepositoryProperty;
+        private SerializedProperty releasePipelineProperty;
         private Vector2 scrollPosition;
         private string nexusApiKey;
         private string gitHubToken;
@@ -66,6 +68,7 @@ namespace DaftAppleGames.Editor.ModPublisher
             modsProperty = settingsObject.FindProperty("mods");
             gitHubOwnerProperty = settingsObject.FindProperty("gitHubOwner");
             gitHubRepositoryProperty = settingsObject.FindProperty("gitHubRepository");
+            releasePipelineProperty = settingsObject.FindProperty("releasePipeline");
             nexusApiKey = EditorPrefs.GetString(NexusApiKeyEditorPrefsKey, string.Empty);
             gitHubToken = EditorPrefs.GetString(GitHubTokenEditorPrefsKey, string.Empty);
             EditorApplication.update -= SavePendingChanges;
@@ -97,10 +100,11 @@ namespace DaftAppleGames.Editor.ModPublisher
             }
 
             EditorGUILayout.HelpBox(
-                "Bumping updates the master version, plugin VersionString, and Manifest version. Publishing sends the generated ThunderKit/NexusMods ZIP to every site checked on the mod.",
+                "Bumping updates the master version, plugin VersionString, and Manifest version. Publishing runs the Release Pipeline, if one is set, then sends the generated ThunderKit/NexusMods ZIP to every site checked on the mod.",
                 MessageType.Info);
 
             DrawConnections();
+            EditorGUILayout.PropertyField(releasePipelineProperty);
 
             scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition);
             DrawModsList();
@@ -433,6 +437,7 @@ namespace DaftAppleGames.Editor.ModPublisher
             settingsObject.ApplyModifiedProperties();
             ModVersionEntry entry = ModVersionSettings.Instance.Mods[index];
             string archivePath = GetGeneratedZipPath(entry);
+            Pipeline releasePipeline = ModVersionSettings.Instance.ReleasePipeline;
             ModPublishingContext context = new ModPublishingContext(
                 entry,
                 archivePath,
@@ -442,7 +447,7 @@ namespace DaftAppleGames.Editor.ModPublisher
                 ModVersionSettings.Instance.GitHubRepository,
                 gitHubToken);
             List<IModPublishingTarget> selectedTargets = GetSelectedTargets(entry);
-            if (!TryValidatePublish(context, selectedTargets, out string error))
+            if (!TryValidatePublish(context, selectedTargets, releasePipeline, out string error))
             {
                 EditorUtility.DisplayDialog(WindowTitle, error, "OK");
                 return;
@@ -469,9 +474,12 @@ namespace DaftAppleGames.Editor.ModPublisher
                 targetDescription.Append(target.Describe(context));
             }
 
+            string buildDescription = releasePipeline == null
+                ? string.Empty
+                : $"Run '{releasePipeline.name}' to rebuild {entry.Name}. If it succeeds:\n\n";
             bool confirmed = EditorUtility.DisplayDialog(
                 "Publish Mod",
-                $"Upload '{archivePath}' as {entry.Name} v{version} to:{targetDescription}?",
+                buildDescription + $"Upload '{archivePath}' as {entry.Name} v{version} to:{targetDescription}?",
                 "Yes, Publish",
                 "Cancel");
             if (!confirmed)
@@ -481,7 +489,7 @@ namespace DaftAppleGames.Editor.ModPublisher
 
             uploadingModIndex = index;
             uploadProgress = 0.0f;
-            uploadStatus = "Starting upload...";
+            uploadStatus = releasePipeline == null ? "Starting upload..." : "Building release...";
             CancellationTokenSource cancellation = new CancellationTokenSource();
             uploadCancellation = cancellation;
             List<string> successes = new List<string>();
@@ -489,6 +497,34 @@ namespace DaftAppleGames.Editor.ModPublisher
 
             try
             {
+                if (releasePipeline != null)
+                {
+                    IReadOnlyList<string> loggedErrors;
+                    try
+                    {
+                        loggedErrors = await ReleaseBuilder.BuildAsync(releasePipeline, entry.Manifest, archivePath);
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogException(exception);
+                        EditorUtility.DisplayDialog(
+                            WindowTitle,
+                            $"Building {entry.Name} {version} failed. Nothing was published.\n\n{exception.Message}",
+                            "OK");
+                        return;
+                    }
+
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    if (loggedErrors.Count > 0 && !EditorUtility.DisplayDialog(
+                            WindowTitle,
+                            $"{entry.Name} {version} was built, but {loggedErrors.Count} different error(s) were logged to the Console during the build. The archive may contain old or missing files.\n\nFirst error:\n{loggedErrors[0]}\n\nDo you want to publish it?",
+                            "Publish Anyway",
+                            "Stop"))
+                    {
+                        return;
+                    }
+                }
+
                 for (int targetIndex = 0; targetIndex < selectedTargets.Count; targetIndex++)
                 {
                     IModPublishingTarget target = selectedTargets[targetIndex];
@@ -752,6 +788,7 @@ namespace DaftAppleGames.Editor.ModPublisher
         private static bool TryValidatePublish(
             ModPublishingContext context,
             IReadOnlyList<IModPublishingTarget> selectedTargets,
+            Pipeline releasePipeline,
             out string error)
         {
             error = null;
@@ -768,9 +805,14 @@ namespace DaftAppleGames.Editor.ModPublisher
                 return false;
             }
 
-            if (!File.Exists(context.ArchivePath))
+            if (releasePipeline == null && !File.Exists(context.ArchivePath))
             {
-                error = $"The generated archive does not exist:\n{context.ArchivePath}\n\nRun the ThunderKit build/deploy pipeline first.";
+                error = $"The generated archive does not exist:\n{context.ArchivePath}\n\nRun the ThunderKit build/deploy pipeline first, or set a Release Pipeline.";
+                return false;
+            }
+
+            if (releasePipeline != null && !ReleaseBuilder.CanBuild(releasePipeline, out error))
+            {
                 return false;
             }
 

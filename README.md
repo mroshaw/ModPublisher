@@ -63,9 +63,15 @@ For a display name of `Auto Locker Labels SV`, a manifest identity of `AutoLocke
 
 ## Publishing
 
-1. Build/deploy the mod so ThunderKit creates `ThunderKit/NexusMods/<manifest-name>.zip`.
+Set **Release Pipeline**, above the mod list, to the ThunderKit pipeline that builds a release, such as `Build and Deploy (Release)`. The setting is saved in `Assets/ModVersionSettings.asset`, so it is set once per project. The pipeline must create `ThunderKit/NexusMods/<manifest-name>.zip`.
+
+1. Close the game if the pipeline deploys to it.
 2. Expand the mod's publishing row and enter its **Change Log For Next Publish**.
 3. Click the mod's **Publish** button and confirm the listed targets.
+
+Publish then runs the pipeline with the mod's Manifest, whichever Manifest is assigned to the pipeline itself. The mod's previous ZIP is deleted first, and nothing is published if the pipeline fails or does not create a new ZIP. If errors were logged to the Console during an otherwise successful build, you are asked whether to publish. The build runs again on every publish, including when retrying a failed upload. It will not start while Unity is compiling or in Play mode.
+
+If **Release Pipeline** is empty, nothing is built and the existing ZIP is published, so build/deploy the mod first.
 
 Each publishing row can be collapsed or expanded by clicking its mod name. Collapsed rows keep the mod name, version, and current published version visible, while hiding the version and publishing controls. Rows start collapsed, and their collapsed state follows the mod when the list is sorted.
 
