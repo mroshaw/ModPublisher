@@ -494,6 +494,7 @@ namespace DaftAppleGames.Editor.ModPublisher
             uploadCancellation = cancellation;
             List<string> successes = new List<string>();
             List<string> failures = new List<string>();
+            bool assemblyReloadLocked = false;
 
             try
             {
@@ -524,6 +525,10 @@ namespace DaftAppleGames.Editor.ModPublisher
                         return;
                     }
                 }
+
+                // ThunderKit can recompile all scripts after a build, and the resulting reload would silently kill the upload
+                EditorApplication.LockReloadAssemblies();
+                assemblyReloadLocked = true;
 
                 for (int targetIndex = 0; targetIndex < selectedTargets.Count; targetIndex++)
                 {
@@ -583,6 +588,11 @@ namespace DaftAppleGames.Editor.ModPublisher
             }
             finally
             {
+                if (assemblyReloadLocked)
+                {
+                    EditorApplication.UnlockReloadAssemblies();
+                }
+
                 cancellation.Dispose();
                 if (uploadCancellation == cancellation)
                 {
